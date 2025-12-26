@@ -66,10 +66,10 @@ if __name__ == "__main__":
     
     # 这里的 * 代表通配符，表示匹配所有以 "Dielectric ConstantAC" 开头的csv文件
     # 如果你想合并文件夹下所有的 csv，可以改为 "*.csv"
-    INPUT_FILE_PATTERN = 'Dielectric ConstantAC*.csv' 
+    INPUT_FILE_PATTERN = 'data/processed/Dielectric ConstantAC*.csv' 
     
     # 输出文件名
-    OUTPUT_FILENAME = 'Merged_Dielectric_Data.csv'
+    OUTPUT_FILENAME = 'data/processed/merged/Merged_Dielectric_Data.csv'
     
     # 去重的主键列名 (根据你之前提供的数据，表头应该是这个)
     # 如果实际csv中表头不同，请修改这里

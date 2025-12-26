@@ -1,4 +1,4 @@
-<img src=".\asset\image-20251124143447058.png"/>
+<img src=".\asset\0.png"/>
 
 [Polymer Database(PoLyInfo) - DICE :: National Institute for Materials Science (NIMS)](https://polymer.nims.go.jp/)
 
@@ -24,31 +24,36 @@
 
 **项目结构**
 
-```nginx
-polyinfo_extract                  # 项目根目录 (Root Directory)
-├── README.md                     # 项目说明文档
-├── data                          # 存放从网页抓取和复制粘贴的原始数据的文件夹 (Directory for raw extracted data)
-│   ├── Dielectric ConstantAC1.md  # 原始数据文件示例 (Markdown 格式)
-│   ├── Dielectric ConstantAC2.md  
-│   └── Dielectric ConstantAC3.md  
-│   └── ………………                   
-├── data_process                   # 负责数据清洗、处理和格式转换的文件夹
-│   ├── Dielectric ConstantAC1.csv # 从对应的 .md 文件中提取和清洗后得到的结构化数据文件示例 (CSV 格式)
-│   ├── Dielectric ConstantAC2.csv 
-│   ├── Dielectric ConstantAC3.csv 
-│   ├── Merged_Dielectric_Data.csv # 最终合并所有结构化数据后的完整数据集
-│   ├── extract_data.py            # 用于从原始 .md 文件中解析、清洗和提取数据，并转换为 .csv 格式的脚本
-│   └── merge_csv.py               # 用于将 data_process 文件夹中所有单个 .csv 文件合并成一个总文件的脚本
-├── extract_implement              # 负责具体屏幕操作和数据提取核心逻辑的文件夹
-│   ├── captcha.png                # 验证码图像模板：用于 pyautogui 监测线程，判断是否出现验证码需要暂停
-│   ├── click.png                  # 点击目标区域的原始图像模板：用于判断点击网页链接操作是否成功 (区域是否发生变化)
-│   ├── imitate_mouse.py           # 核心自动化脚本，使用 PyAutoGUI 模拟鼠标键盘操作进行数据抓取
-│   ├── next_page.png              # "下一页" 按钮图像模板：用于判断是否到达当前页面的底部并准备翻页
-│   └── property.png               # 当鼠标点击到属性链接，则退回上一层
-├── requirements.txt               # Python项目的依赖文件，列出项目所需的所有第三方库
-└── tools                          # 辅助工具和调试脚本的文件夹 
-    ├── temp.py                    # 临时脚本，例如用于快速截取屏幕模板 (截图) 或进行临时测试
-    └── test.py                    # 调试脚本，例如用于查看当前鼠标的屏幕坐标 (定位)
+```bash
+polyinfo_extract                    # 项目根目录 (Root Directory)
+├── README.md                       # 项目说明文档
+├── data/                           # 数据目录 (统一管理所有数据相关文件)
+│   ├── raw/                        # 原始数据 (从网页复制粘贴的Markdown文件)
+│   │   ├── dielectric_constant_ac1.md
+│   │   ├── dielectric_constant_ac2.md
+│   │   └── dielectric_constant_ac3.md
+│   ├── processed/                  # 对应的.md文件中提取和清洗后的.csv结构化数据
+│   │   ├── dielectric_constant_ac1.csv
+│   │   ├── dielectric_constant_ac2.csv
+│   │   ├── dielectric_constant_ac3.csv
+│   │   └── merged/                 # 合并后的最终数据
+│   │       └── Merged_Dielectric_Data.csv
+│   └── scripts/                    # 数据处理脚本
+│       ├── extract_data.py         # 从.md提取到.csv
+│       └── merge_csv.py            # 将processed文件夹中所有.csv文件合并的脚本
+├── src                             # 负责具体屏幕操作和数据提取核心逻辑的文件夹
+│   ├── resources/                  # 图像模板 (用于图像比对)
+│   │   ├── captcha.png             # 验证码图像模板：用于 pyautogui 监测线程，判断是否出现验证码需要暂停
+│   │   ├── click.png               # 点击目标区域的原始图像模板：用于判断点击网页链接操作是否成功 (区域是否发生变化)
+│   │   ├── next_page.png           # "下一页" 按钮图像模板：用于判断是否到达当前页面的底部并准备翻页
+│   │   ├── property.png            # 当鼠标点击到属性链接，则退回上一层
+│   ├── main.py                     # 核心自动化脚本，使用 PyAutoGUI 模拟鼠标键盘操作进行数据抓取
+│   ├── human_mouse.py              # 模拟人类鼠标操作的工具类
+│   └── scraper.py                  # Selenium爬虫（备用方案）
+├── requirements.txt                # Python项目的依赖文件，列出项目所需的所有第三方库
+└── tools                           # 辅助工具和调试脚本的文件夹 
+    ├── temp.py                     # 临时脚本，例如用于快速截取屏幕模板 (截图) 或进行临时测试
+    └── test.py                     # 调试脚本，例如用于查看当前鼠标的屏幕坐标 (定位)
 ```
 
 
@@ -59,24 +64,28 @@ polyinfo_extract                  # 项目根目录 (Root Directory)
 
 - **模拟人类操作**：未使用爬虫技术，被检测可能性小。polyinfo数据库禁止爬虫，否则可能导致封号
 
-  <img src=".\asset\image-20251124143939619.png"/>
+**<span style="color:red">Mass downloading of data is prohibited</span>**
+
+<span style="color:red">Web scraping of data is prohibited!</span>
+<span style="color:red">The acquisition of large amounts of data, whether by manual or mechanical means, is prohibited by the MatNavi Service Terms of Use.</span>
+<span style="color:red">User accounts will be suspended when there is a possibility of data access that is deemed to be a violation.</span>
+<span style="color:red">Please comply with the terms of use, as the MatNavi database service will no longer be viable.</span>
 
 - **绝对坐标定位**：控制鼠标点击时使用绝对坐标，需要根据具体情况自定义坐标。
 - **图像比对**：通过比对页面截图来检测页面变化，不依赖开发者工具。
-
 
 
 ## 效果展示
 
 <img src=".\asset\1.gif" alt="1" style="zoom: 50%;" />
 
-<img src=".\asset\1 (1).gif"/><img src=".\asset\1 (2).gif"/>     <img src=".\asset\1 (3).gif"/><img src=".\asset\1 (4).gif"/>
+<img src=".\asset\1_1.gif"/><img src=".\asset\1_2.gif"/>     <img src=".\asset\1_3.gif"/><img src=".\asset\1_4.gif"/>
 
 
 
 **解释：**
 
-具体模拟操作逻辑在 `do_pages()` 模块
+具体的人类模拟操作逻辑实现在 `src/main.py` 文件的 `do_pages()` 函数中。
 
 1. **进入页面：**
    
@@ -111,72 +120,84 @@ polyinfo_extract                  # 项目根目录 (Root Directory)
 
 
 ## 快速体验
-
-**环境安装**
-
-使用如下命令：
-
-```cmd
+```bash
+1. 安装依赖
 pip install -r requirements.txt
+
+2. 运行程序（在项目根目录）
+python src/main.py
 ```
-
-
-
-**使用**
-
-使用项目中的imitate_mouse.py。具体如下：
-
-首先进入具体代码目录：
-
-```cmd
-cd extract_implement
-```
-
-
-
-**运行程序：**
-
-```python
-python imitate_mouse.py
-```
-
 
 
 ## 处理提取数据
 
-爬取到的数据存储为markdown格式，如图所示：
+爬取到的数据存储为markdown格式，每个文件包含多个聚合物信息块，格式如下：
 
-<img src=".\asset\image-20251126151930992.png"/>
+```markdown
+Polymer Information
 
+### 聚合物名称
 
+#### CU Chemical Structure
+
+![img](data:image/png;base64,...)
+
+#### Information:
+
+| Polymer ID(PID):            | P010001                                                      |
+| --------------------------- | ------------------------------------------------------------ |
+| IUPAC structure based name: | poly(methylene)                                              |
+| IUPAC source based name:    | polyethene poly(diazomethane)                                |
+| Other name:                 | polyethylene poly(ethylene)                                  |
+| Abbreviation:               | PE                                                           |
+| Polymer Class:              | Polyolefins                                                  |
+| CU formula:                 | CH2                                                          |
+| Formula weight(FW):         | 14.03                                                        |
+| Smiles:                     | *C*                                                          |
+```
 
 **处理过程如下：**
 
-示例原始数据：
+### 1. 从Markdown提取结构化数据
 
-<img src=".\asset\image-20251126152129407.png"/>
+使用 `extract_data.py` 脚本从原始 `.md` 文件中提取聚合物的结构化数据到 `.csv` 格式。
 
+**注意：** 当前 `extract_data.py` 脚本配置为处理 `dielectric_constant_ac3.md` 文件。
 
+**提取的字段包括：**
+- Polymer ID(PID) - 聚合物唯一标识符
+- IUPAC structure based name - IUPAC结构命名
+- IUPAC source based name - IUPAC来源命名
+- Other name - 其他名称
+- Abbreviation - 缩写
+- Polymer Class - 聚合物类别
+- CU formula - 化学式
+- Formula weight(FW) - 分子量
+- Smiles - SMILES表示
+- img - 化学结构图（base64编码）
 
-1. **将所有的原始数据从markdown提取出来**
+**运行命令：**
+```bash
+python data/scripts/extract_data.py
+```
 
-   ```python
-   python extract_data.py
-   ```
+### 2. 合并CSV文件并去重
 
-   示例结果如下：
+使用 `merge_csv.py` 脚本合并所有提取的CSV文件，并根据Polymer ID(PID)去重。
 
-   <img src=".\asset\image-20251126152103489.png"/>
+**运行命令：**
+```bash
+python data/scripts/merge_csv.py
+```
 
-   
+**处理结果：**
+脚本自动查找 `data/processed/` 目录下所有 `dielectric_constant_ac*.csv` 文件，合并后根据Polymer ID(PID)去重，生成最终数据集 `data/processed/merged/Merged_Dielectric_Data.csv`。
 
-2. **合并所有的csv文件，并根据PID去重**
-
-   ```python
-   python merge_csv.py
-   ```
-
-   <img src=".\asset\image-20251201162112814.png"/>
+合并过程包括：
+1. 查找匹配的CSV文件
+2. 读取并合并所有数据
+3. 根据Polymer ID(PID)去重
+4. 保存合并后的完整数据集
 
 ## 注意
 

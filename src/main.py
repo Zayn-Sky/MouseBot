@@ -4,8 +4,6 @@ from PIL import Image
 import threading
 import time
 import random
-import sys
-import math
 
 # 导入优化后的人类模拟鼠标操作模块
 from human_mouse import human_mouse
@@ -19,11 +17,11 @@ from human_mouse import human_mouse
 # 应用程序相关坐标
 COORDS = {
     'close_anaconda': (1764, 10),          # 关闭 Anaconda 窗口
-    'browser_icon': (587, 1170),             # 点击浏览器图标
-    'browser_first_page': (581, 1086),        # 进入浏览器第一页页面
-    'polyinfo_page': (68, 14),               # 进入 polyinfo 数据库页面
-    'material_link': (730, 106),             # 材料链接位置
-    'scrollbar_top': (1908, 82),             # 滚动条顶部位置
+    'browser_icon': (850, 1055),             # 点击浏览器图标
+    'browser_first_page': (788, 981),        # 进入浏览器第一页页面
+    'polyinfo_page': (111, 24),               # 进入 polyinfo 数据库页面
+    'material_link': (744, 113),             # 材料链接位置
+    'scrollbar_top': (1908, 89),             # 滚动条顶部位置
     'scrollbar_bottom': (1910, 1019),        # 滚动条底部位置
     'down_scroll_button': (1908, 1017),      # 向下滚动按钮
     'back_button': (17, 50),                 # 返回按钮
@@ -44,29 +42,29 @@ COORDS = {
 x0, y0, x1, y1 = 535, 340, 760, 380
 
 # 加载并裁剪验证码模板图片
-# 请确保 captcha.png 存在于同一目录下
+# 请确保 captcha.png 存在于正确目录下
 try:
     # TPL: Template for CAPTCHA (验证码模板)
     # 用于像素级比对，判断验证码是否出现
-    TPL = np.array(Image.open('captcha.png'))[y0:y1, x0:x1]
+    TPL = np.array(Image.open('src/resources/captcha.png'))[y0:y1, x0:x1]
 except FileNotFoundError:
-    print("错误: 找不到 captcha.png，请确保文件在当前目录。")
+    print("错误: 找不到 captcha.png，请确保文件在正确目录。")
     # 找不到文件时，创建一个零矩阵防止程序崩溃
-    TPL = np.zeros((10, 10)) 
+    TPL = np.zeros((10, 10))
 
 # 加载并裁剪 "下一页" 按钮的模板
 # tpl_next: Template for 'Next Page' button (下一页按钮模板)
-tpl_next = np.array(Image.open('next_page.png'))[85:85+134, 20:20+119]
+tpl_next = np.array(Image.open('src/resources/next_page.png'))[85:85+134, 20:20+119]
 
 # 加载并裁剪 "点击后有变化" 的原始图像区域
 # ori_img: Original image (点击前的目标区域图像模板)
 # 区域: (189,195) 到 (441,229)
-ori_img = np.array(Image.open('click.png'))[195:229,189:441]
+ori_img = np.array(Image.open('src/resources/click.png'))[195:229,189:441]
 
 # 加载并裁剪 "属性/Property" 区域的图像模板
 # property_img: Template for 'Property' area (属性区域图像模板)
 # 区域: (191,194) 到 (326,219)
-property_img = np.array(Image.open('property.png'))[194:219,191:326]
+property_img = np.array(Image.open('src/resources/property.png'))[194:219,191:326]
 
 # ---------- 2. 事件控制 (Event Control) ----------
 

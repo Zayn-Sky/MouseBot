@@ -102,7 +102,7 @@ def extract_polymer_info(input_path, output_path):
 
 if __name__ == "__main__":
     # 文件路径配置
-    input_md_file = '../data/Dielectric ConstantAC3.md'
-    output_csv_file = 'Dielectric ConstantAC3.csv'
+    input_md_file = 'data/raw/Dielectric ConstantAC3.md'
+    output_csv_file = 'data/processed/Dielectric ConstantAC3.csv'
     
     extract_polymer_info(input_md_file, output_csv_file)

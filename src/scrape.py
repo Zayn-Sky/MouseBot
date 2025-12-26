@@ -7,7 +7,6 @@ from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.common.exceptions import NoSuchElementException, ElementClickInterceptedException, StaleElementReferenceException, TimeoutException
 import os
-import re
 
 # --- 1. 配置 ---
 LOGIN_URL = "https://polymer.nims.go.jp/PoLyInfo/search" 

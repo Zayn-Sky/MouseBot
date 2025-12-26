@@ -2,7 +2,6 @@
 # 测试human_mouse模块的功能
 
 from human_mouse import human_mouse
-import time
 
 print("测试human_mouse模块功能...")
 
