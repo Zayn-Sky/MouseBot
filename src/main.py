@@ -1,27 +1,59 @@
 import pyautogui
 import numpy as np
 from PIL import Image
+import cv2
 import threading
 import time
 import random
 import keyboard  # 用于ESC键检测
+import sys
 
 # ---------- 1. 模板与配置 (Template and Configuration) ----------
 
-# 验证码模板的屏幕坐标区域 (左上角 x0, y0, 右下角 x1, y1)
-# 假设验证码出现在这个区域
-x0, y0, x1, y1 = 535, 340, 760, 380
+ANACONDA_CLOSE = (1764, 10)             # 关闭Anaconda窗口
+BROWSER_ICON = (1060, 1060)             # 浏览器图标
+POLYINFO_ADDRESS = (110, 14)            # polyinfo地址栏
+PAGE_CLICK = (1800, 700)                # 页面点击位置
+TYPORA_TITLE = (1120, 1050)             # Typora标题栏
 
+# 验证码的屏幕坐标区域 (左上角 x0, y0, 右下角 x1, y1)
+x0, y0, x1, y1 = (530, 340, 1390, 768) 
 # 加载并裁剪验证码模板图片
-# 请确保 captcha.png 存在于同一目录下
-try:
-    # TPL: Template for CAPTCHA (验证码模板)
-    # 用于像素级比对，判断验证码是否出现
-    TPL = np.array(Image.open('src/resources/captcha.png'))[y0:y1, x0:x1]
-except FileNotFoundError:
-    print("错误: 找不到 captcha.png，请确保文件在当前目录。")
-    # 找不到文件时，创建一个零矩阵防止程序崩溃
-    TPL = np.zeros((10, 10))
+TPL_IMAGE = np.array(Image.open('src/resources/captcha.png'))[y0:y1, x0:x1]
+
+# 下一页按钮模板图片路径
+NEXT_BUTTON_IMAGE = "src/resources/next_button.png"
+
+# SIFT验证码检测器
+class SIFTCaptchaDetector:
+    def __init__(self, template_image, min_matches=10, match_ratio=0.75):
+        self.min_matches = min_matches
+        self.match_ratio = match_ratio
+        self.sift = cv2.SIFT_create()
+        template_gray = self._to_gray(template_image)
+        self.template_kp, self.template_des = self.sift.detectAndCompute(template_gray, None)
+
+    def _to_gray(self, image):
+        if len(image.shape) == 3:
+            return cv2.cvtColor(image, cv2.COLOR_RGBA2GRAY if image.shape[2] == 4 else cv2.COLOR_RGB2GRAY)
+        return image
+
+    def detect(self, test_image):
+        if self.template_kp is None or self.template_des is None:
+            return False
+
+        test_gray = self._to_gray(test_image)
+        test_kp, test_des = self.sift.detectAndCompute(test_gray, None)
+        if test_des is None or self.template_des is None:
+            return False
+
+        flann = cv2.FlannBasedMatcher(dict(algorithm=1, trees=5), dict(checks=50))
+        matches = flann.knnMatch(self.template_des, test_des, k=2)
+        good_matches = [m for m, n in matches if m.distance < self.match_ratio * n.distance]
+        return len(good_matches) >= self.min_matches
+
+# 初始化SIFT检测器
+CAPTCHA_DETECTOR = SIFTCaptchaDetector(TPL_IMAGE, min_matches=10, match_ratio=0.75)
 
 # ---------- 2. 事件控制 (Event Control) ----------
 
@@ -106,22 +138,18 @@ def monitor_captcha():
     region_height = y1 - y0
 
     while True:
-        try:
-            # 只有当主线程未暂停时才检测，避免重复触发暂停逻辑
-            if not CAPTCHA_FOUND.is_set():
-                # 截取预设的验证码区域
-                img = np.array(pyautogui.screenshot(region=(x0, y0, region_width, region_height)))
+        # 只有当主线程未暂停时才检测，避免重复触发暂停逻辑
+        if not CAPTCHA_FOUND.is_set():
+            # 截取预设的验证码区域
+            img = np.array(pyautogui.screenshot(region=(x0, y0, region_width, region_height)))
 
-                # 像素级比对截图和模板是否一致
-                if np.array_equal(img, TPL):
-                    # 发现验证码，设置标志位，主线程将因此暂停
-                    CAPTCHA_FOUND.set()
+            # 使用SIFT特征匹配检测验证码
+            if CAPTCHA_DETECTOR.detect(img):
+                # 发现验证码，设置标志位，主线程将因此暂停
+                CAPTCHA_FOUND.set()
 
-            # 稍微休眠，减少CPU占用，使用原始 sleep 避免被 Hook 影响
-            _original_sleep(0.5)
-        except Exception as e:
-            print(f"验证码监测线程出错: {e}")
-            _original_sleep(1)
+        # 稍微休眠，减少CPU占用，使用原始 sleep 避免被 Hook 影响
+        _original_sleep(0.5)
 
 # ---------- 5. ESC键检测线程 ----------
 def monitor_esc_key():
@@ -142,25 +170,21 @@ def monitor_esc_key():
 threading.Thread(target=monitor_captcha, daemon=True).start()
 threading.Thread(target=monitor_esc_key, daemon=True).start()
 
-
-# ---------------- 6. 滚动辅助函数 ----------------
-# 滚动到页面顶部，使用右键无障碍快捷方式
-def scroll_top(start_x=700, start_y=500, first_move_y=600, second_move_y=500):
-    # 移动到起始位置
-    pyautogui.moveTo(start_x, start_y, duration=random.uniform(0.5, 1.0))
-    time.sleep(0.5)
-
-    # 第一次拖动
-    pyautogui.mouseDown(button='right')
-    pyautogui.moveTo(start_x, first_move_y, duration=random.uniform(0.5, 1.0))
-    time.sleep(0.5)
-    pyautogui.moveTo(start_x, second_move_y, duration=random.uniform(0.5, 1.0))
-    time.sleep(0.5)
-    pyautogui.mouseUp(button='right')
-
+# ---------------- 6. 下一页按钮识别函数 ----------------
+def find_next_button():
+    """
+    使用图像识别查找下一页按钮
+    找不到按钮时直接退出程序
+    """
+    location = pyautogui.locateCenterOnScreen(
+        NEXT_BUTTON_IMAGE,
+        confidence=0.8,
+        grayscale=True
+    )
+    return location
 
 # ---------------- 7. 主流程 (Main Automation Logic) ----------------
-def do_pages(total_pages=3):
+def do_pages(total_pages=29):
     """
     主自动化逻辑。
     内部所有的 pyautogui.click/moveTo/sleep 等调用现在都会自动检查验证码状态。
@@ -176,22 +200,18 @@ def do_pages(total_pages=3):
         print("程序被ESC键终止")
         return
 
-    # Typora路径配置（请根据实际情况修改）
-    typora_path = r"D:/Program Files/Dev/Typora/Typora.exe"
-    typora_opened = False  # 标记Typora是否已打开
-
     # 关闭 Anaconda 窗口
-    pyautogui.moveTo(1764, 10, duration=0.5)
+    pyautogui.moveTo(ANACONDA_CLOSE[0], ANACONDA_CLOSE[1], duration=0.5)
     time.sleep(1)
     pyautogui.click()
 
     # 点击浏览器图标进入浏览器(共5个程序图标)
-    pyautogui.moveTo(1060, 1060, duration=0.5)
+    pyautogui.moveTo(BROWSER_ICON[0], BROWSER_ICON[1], duration=0.5)
     time.sleep(1)
     pyautogui.click()
 
     # 进入 polyinfo 数据库页面
-    pyautogui.moveTo(110, 14, duration=0.4)
+    pyautogui.moveTo(POLYINFO_ADDRESS[0], POLYINFO_ADDRESS[1], duration=0.4)
     time.sleep(1)
     pyautogui.click()
 
@@ -211,7 +231,7 @@ def do_pages(total_pages=3):
 
         # --- 使用 Ctrl+A 全选复制页面内容 ---
         # 1. 点击页面非链接位置，确保焦点在页面内容上
-        pyautogui.moveTo(1800, 700, duration=random.uniform(0.5, 1.0))
+        pyautogui.moveTo(PAGE_CLICK[0], PAGE_CLICK[1], duration=random.uniform(0.5, 1.0))
         time.sleep(random.uniform(0.5, 1))
         pyautogui.click()
 
@@ -226,34 +246,40 @@ def do_pages(total_pages=3):
         time.sleep(random.uniform(0.5, 1))
 
         # --- 粘贴到 Typora ---
-        # 点击Typora窗口标题栏激活
-        pyautogui.moveTo(1120, 1050, duration=0.5)
+        # 点击Typora窗口激活
+        pyautogui.moveTo(TYPORA_TITLE[0], TYPORA_TITLE[1], duration=0.5)
         pyautogui.click()
         time.sleep(0.5)
         pyautogui.hotkey('ctrl', 'v')
         time.sleep(1.2)
         pyautogui.press('enter', presses=2, interval=0.1)
-        # 点击浏览器窗口标题栏切换回
-        pyautogui.moveTo(1060, 1060, duration=0.5)
+        # 点击浏览器窗口切换回
+        pyautogui.moveTo(BROWSER_ICON[0], BROWSER_ICON[1], duration=0.5)
         pyautogui.click()
         time.sleep(0.5)
-
 
         print(f"第 {page_num + 1} 页数据已复制完成")
 
         # 如果不是最后一页，点击下一页
         if page_num < total_pages - 1:
-            
-            # 点击"下一页"按钮
-            pyautogui.moveTo(776, 472, duration=random.uniform(0.5, 1.0))
+
+            # 1. 点击页面非链接位置，避免因为"Ctrl+A"蓝屏而无法识别图片
+            pyautogui.moveTo(PAGE_CLICK[0], PAGE_CLICK[1], duration=random.uniform(0.5, 1.0))
+            time.sleep(random.uniform(0.5, 1))
             pyautogui.click()
+            
+            # 使用图像识别查找并点击下一页按钮
+            location = find_next_button()
+            if location:
+                pyautogui.moveTo(location.x, location.y, duration=random.uniform(0.5, 1.0))
+                pyautogui.click()
+            else:
+                print("❌ 找不到下一页按钮，程序退出")
+                sys.exit(1)
 
             # 等待新页面加载（恢复固定等待时间）
-            time.sleep(random.uniform(8, 16))
-            
-            # 滚动到页面顶部，确保"下一页"按钮可见（使用右键拖动方式）
-            scroll_top()
-            time.sleep(random.uniform(0.5, 1))
+            time.sleep(random.uniform(16, 20))
+
 
 
             print(f"已跳转到第 {page_num + 2} 页")
@@ -262,7 +288,7 @@ def do_pages(total_pages=3):
 
     print(f"程序完成，共处理了 {total_pages} 页数据")
 
-# ---------- 7. 程序入口 (Main Execution Block) ----------
+# ---------- 9. 程序入口 (Main Execution Block) ----------
 if __name__ == "__main__":
     # 留出时间给用户切换到目标窗口
     print("程序将在3秒后启动...")

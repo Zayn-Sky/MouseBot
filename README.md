@@ -14,11 +14,13 @@
 
 ## 简介
 
-此项目旨在使用“模拟人类点击鼠标”想法来扒取polyinfo数据库中的相关材料数据。
+此项目旨在使用"模拟人类点击鼠标"想法来扒取polyinfo数据库中的相关材料数据。
 
 **近期更新**
 
-- 2025.12.29 优化滚动和Typora操作逻辑，完善ESC键即时退出功能
+- 2025.12.31 优化数据处理流程，将extract.py功能集成到utils.py，支持动态属性名称
+- 2025.12.30 支持自适应选择"下一页"按钮坐标，避免页码进度变动时导致的"硬编码"失效
+- 2025.12.29 优化SIFT验证码检测算法
 - 2025.12.28 优化数据提取功能，完成从"粗加工(Ctrl + A 提取的整个网页)"->"精加工(md to csv，支持多文件合并和图像处理)"
 - 2025.12.27 重构计算机模拟操作爬虫逻辑
 
@@ -26,29 +28,33 @@
 
 **项目结构**
 
-```nginx
+```bash
 PolyInfoCrawl/                    # 项目根目录
-├── README.md                     # 项目说明文档
-├── requirements.txt              # Python依赖包列表
-├── new.txt                       # 自动化操作参考文档
 ├── src/                          # 源代码目录
 │   ├── main.py                   # 主自动化脚本 - 模拟鼠标操作采集数据
-│   ├── extract.py                # 数据提取脚本 - 从Markdown提取结构化数据到CSV
-│   ├── utils.py                  # 工具函数集 - 坐标获取、数据处理等
-│   ├── tmp.py                    # 临时测试脚本（包含mdcopy函数）
+│   ├── extract.py                # 旧版数据提取脚本（功能已整合到utils.py）
+│   ├── utils.py                  # 工具函数集 - 坐标获取、数据处理、数据提取等
 │   └── resources/                # 资源文件目录
-│       └── captcha.png           # 验证码检测模板
+│       ├── captcha.png           # 验证码检测模板
+│       └── next_button.png       # 下一页按钮模板
 ├── data/                         # 数据目录
-│   ├── raw/                      # 原始数据（从网页复制的Markdown文件）
-│   │   ├── 1.md                  # 第1页数据
-│   │   ├── 2.md                  # 第2页数据
-│   │   └── ...                   # 其他页面数据
+│   ├── raw/                      # 原始数据（按属性名命名的Markdown文件）
+│   │   ├── Dielectric_constant_AC.md
+│   │   ├── ...
 │   └── processed/                # 处理后的结构化数据
-│       └── 1.csv                 # 合并所有页面提取的数据
+│       ├── Dielectric_constant_AC.csv
+│       └── ...
 ├── asset/                        # 资源图片目录
 │   ├── 0.png                     # 项目示意图
 │   └── 1.gif                     # 操作演示动图
-└── tmp/                          # 临时文件目录
+├── tests/                        # 测试文件目录
+│   ├── test_feasisble.py         # 可行性测试脚本
+│   ├── test_md_num.py            # Markdown序号测试脚本
+│   └── tmp/                      # 临时测试文件
+│       ├── 1.md                  # 测试用Markdown文件
+│       └── ...
+├── README.md                     # 项目说明文档
+└── requirements.txt              # Python依赖包列表
 ```
 
 ### 特性
@@ -87,8 +93,8 @@ PolyInfoCrawl/                    # 项目根目录
 
 3. **页面滚动与导航：**
    - 在每页数据采集完成后，如果不是最后一页，程序会：
+     - 随机点击页面，避免因为"Ctrl+A"蓝屏导致的"next_button.png"识别错误
      - 点击"下一页"按钮，并等待新页面加载
-     - 将页面滚动到顶部(edge鼠标手势: 右键先下再上)，始终从页面顶部操作，确保坐标定位的准确
 
 4. **验证码检测与暂停：**
    - 程序中使用了多线程（`monitor_captcha`）来监测验证码的出现，确保主线程能够正常执行，而不会因为验证码出现而卡住程序。
@@ -98,24 +104,28 @@ PolyInfoCrawl/                    # 项目根目录
 
 ## 快速体验
 
-### 1. 数据采集自动化
+**工作流示例：**
 
 ```bash
+# 安装环境
 pip install -r requirements.txt
 
+# 1.计算机自动化数据采集(仅限Windows系统操作)
 python src/main.py
-```
 
-### 2. 数据处理
+# 2. 获取鼠标当前位置（用于调试坐标）
+python src/utils.py get_pos
 
-数据处理分为两个步骤：首先使用 `a2roll` 函数从包含多个页面的原始Markdown文件中提取并重组独立的材料条目，然后使用 `extract.py` 从重组后的条目中提取结构化数据并合并输出到CSV文件。
+# 3. 设置环境变量当前提取的属性名 property（Windows cmd中用set）
+export property=Dielectric_constant_AC
 
-```bash
-# 步骤1：从原始Markdown文件中提取结构化的条目
-python src/utils.py a2roll data/raw/1.md data/processed/1.md
+# 4. 将分页的Markdown转换为连续的条目
+# 示例：python src/utils.py a2roll <输入文件>
+python src/utils.py a2roll tests/tmp/1.md
 
-# 步骤2：自动处理data/raw/目录下的所有.md文件，提取结构化数据
-python src/extract.py
+# 5. 从Markdown文件中提取结构化数据到CSV
+# 示例：python src/utils.py extract
+python src/utils.py extract
 ```
 
 **提取的数据字段：**
@@ -124,13 +134,6 @@ python src/extract.py
 3. **CU formula**：化学单元公式
 4. **Molecular Structure Diagram**：Base64编码的图片（多个图片用 `//` 分隔）
 5. **Property Feature**：Median（中位数）、Mode（众数）、Variance（方差）
-
-**功能特性：**
-- 自动批量处理 `data/raw/` 目录下的所有 `.md` 文件
-- 使用正则表达式精确提取关键信息
-- 支持多个Base64图像的提取和分隔存储
-- 处理表格数据中的数值属性
-- 生成标准化的CSV格式，便于后续数据分析
 
 ## 注意
 

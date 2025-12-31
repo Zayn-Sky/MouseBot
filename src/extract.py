@@ -150,7 +150,7 @@ class DataExporter:
 
 if __name__ == '__main__':
     project_root = Path(__file__).parent.parent
-    raw_dir = project_root / 'data' / 'raw'
+    raw_dir = project_root / 'tests' / 'tmp'
     output_dir = project_root / 'data' / 'processed'
 
     # 获取所有.md文件

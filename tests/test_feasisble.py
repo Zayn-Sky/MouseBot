@@ -1,7 +1,9 @@
+# Feasibility study code snippets
+
 import base64, csv
 import subprocess, time
-import pyautogui
 
+# To handle the extraction and separate storage of multiple Base64 images within a single item
 # "//" dual img transformer confirm
 def decode_b64_images(csv_path, row_idx=1292, col_idx=7, delimiter=' // '):
     # decode_b64_images('data/processed/1.csv')
@@ -14,6 +16,8 @@ def decode_b64_images(csv_path, row_idx=1292, col_idx=7, delimiter=' // '):
 def mdcopy(typora_path):
     #typora_path = r"D:/Program Files/Dev/Typora/Typora.exe"
     # mdcopy(typora_path)
+
+    import pyautogui
 
     subprocess.Popen(typora_path)
     time.sleep(2)
