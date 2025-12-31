@@ -1,7 +1,5 @@
 import pyautogui
 import numpy as np
-from PIL import Image
-import cv2
 import threading
 import time
 import random
@@ -16,44 +14,29 @@ POLYINFO_ADDRESS = (110, 14)            # polyinfo地址栏
 PAGE_CLICK = (1800, 700)                # 页面点击位置
 TYPORA_TITLE = (1120, 1050)             # Typora标题栏
 
-# 验证码的屏幕坐标区域 (左上角 x0, y0, 右下角 x1, y1)
-x0, y0, x1, y1 = (530, 340, 1390, 768) 
-# 加载并裁剪验证码模板图片
-TPL_IMAGE = np.array(Image.open('src/resources/captcha.png'))[y0:y1, x0:x1]
+# 状态监测的屏幕坐标区域 (左上角 x0, y0, 右下角 x1, y1)
+# 监测(20,200,30,210)区域的像素变化来判断网页状态
+x0, y0, x1, y1 = (20, 200, 30, 210)
 
 # 下一页按钮模板图片路径
 NEXT_BUTTON_IMAGE = "src/resources/next_button.png"
 
-# SIFT验证码检测器
-class SIFTCaptchaDetector:
-    def __init__(self, template_image, min_matches=10, match_ratio=0.75):
-        self.min_matches = min_matches
-        self.match_ratio = match_ratio
-        self.sift = cv2.SIFT_create()
-        template_gray = self._to_gray(template_image)
-        self.template_kp, self.template_des = self.sift.detectAndCompute(template_gray, None)
+# 像素验证码检测器
+class PixelCaptchaDetector:
+    def __init__(self, region=(140, 400, 150, 410)):
+        self.x1, self.y1, self.x2, self.y2 = region
+        # 硬编码像素值 (BGR): 正常(255,255,255), 加载(221,221,221), 验证码(98,98,98)
+        self.ref_colors = [np.array([255.,255.,255.]), np.array([221.,221.,221.]), np.array([98.,98.,98.])]
 
-    def _to_gray(self, image):
-        if len(image.shape) == 3:
-            return cv2.cvtColor(image, cv2.COLOR_RGBA2GRAY if image.shape[2] == 4 else cv2.COLOR_RGB2GRAY)
-        return image
+    def detect(self, img):
+        avg_color = np.mean(img, axis=(0, 1))
+        
+        if np.allclose(avg_color, self.ref_colors[1], atol=10): return 1
+        if np.allclose(avg_color, self.ref_colors[2], atol=10): return 2
+        return 0
 
-    def detect(self, test_image):
-        if self.template_kp is None or self.template_des is None:
-            return False
-
-        test_gray = self._to_gray(test_image)
-        test_kp, test_des = self.sift.detectAndCompute(test_gray, None)
-        if test_des is None or self.template_des is None:
-            return False
-
-        flann = cv2.FlannBasedMatcher(dict(algorithm=1, trees=5), dict(checks=50))
-        matches = flann.knnMatch(self.template_des, test_des, k=2)
-        good_matches = [m for m, n in matches if m.distance < self.match_ratio * n.distance]
-        return len(good_matches) >= self.min_matches
-
-# 初始化SIFT检测器
-CAPTCHA_DETECTOR = SIFTCaptchaDetector(TPL_IMAGE, min_matches=10, match_ratio=0.75)
+# 初始化检测器
+CAPTCHA_DETECTOR = PixelCaptchaDetector()
 
 # ---------- 2. 事件控制 (Event Control) ----------
 
@@ -75,23 +58,9 @@ _original_mousedown = pyautogui.mouseDown
 _original_mouseup = pyautogui.mouseUp
 
 def check_pause_status():
-    """
-    检查 CAPTCHA_FOUND 标志位，如果被设置，则阻塞主线程。
-    该函数在所有 PyAutoGUI 动作和 time.sleep 执行前运行。
-    """
-    if CAPTCHA_FOUND.is_set():
-        print('\n' + '!'*40)
-        print('[主线程] 监测线程发现了验证码！程序已挂起。')
-        print('请去浏览器手动处理验证码。')
-        print('处理完毕后，请在控制台按【回车键 (Enter)】继续...')
-        print('!'*40 + '\n')
-
-        # input() 会阻塞主线程，直到用户按回车
-        input(">>> 等待回车中...")
-
-        print('[主线程] 收到指令，程序继续运行...')
-        # 清除标志位，允许监测线程继续监测
-        CAPTCHA_FOUND.clear()
+    """检查暂停标志，如果设置则等待"""
+    while CAPTCHA_FOUND.is_set():
+        _original_sleep(0.1)
 
 # 定义新的"带检查功能"的 Hooked 函数
 def hooked_click(*args, **kwargs):
@@ -132,23 +101,21 @@ def monitor_captcha():
     在后台持续监测屏幕特定区域，判断验证码是否出现。
     如果出现，设置 CAPTCHA_FOUND 标志位。
     """
-    print("[验证码监测线程] 已启动，正在后台监视区域...")
+    print("[状态监测] 已启动")
     # 计算截图区域的宽度和高度
     region_width = x1 - x0
     region_height = y1 - y0
 
     while True:
-        # 只有当主线程未暂停时才检测，避免重复触发暂停逻辑
-        if not CAPTCHA_FOUND.is_set():
-            # 截取预设的验证码区域
-            img = np.array(pyautogui.screenshot(region=(x0, y0, region_width, region_height)))
+        # 持续监测
+        img = np.array(pyautogui.screenshot(region=(x0, y0, region_width, region_height)))
+        state = CAPTCHA_DETECTOR.detect(img)  # 0=正常, 1=加载, 2=验证码
 
-            # 使用SIFT特征匹配检测验证码
-            if CAPTCHA_DETECTOR.detect(img):
-                # 发现验证码，设置标志位，主线程将因此暂停
-                CAPTCHA_FOUND.set()
+        if state != 0:  # 非正常状态
+            CAPTCHA_FOUND.set()
+        else:  # 正常状态
+            CAPTCHA_FOUND.clear()
 
-        # 稍微休眠，减少CPU占用，使用原始 sleep 避免被 Hook 影响
         _original_sleep(0.5)
 
 # ---------- 5. ESC键检测线程 ----------
@@ -184,7 +151,7 @@ def find_next_button():
     return location
 
 # ---------------- 7. 主流程 (Main Automation Logic) ----------------
-def do_pages(total_pages=29):
+def do_pages(total_pages=100):
     """
     主自动化逻辑。
     内部所有的 pyautogui.click/moveTo/sleep 等调用现在都会自动检查验证码状态。
@@ -225,9 +192,8 @@ def do_pages(total_pages=29):
         print(f"--- 开始处理第 {page_num + 1} 页 ---")
 
 
-        # 等待页面完全加载（恢复固定等待时间）
+        # 等待页面完全加载
         time.sleep(random.uniform(2, 4))
-        print(f"[页面加载] 第 {page_num + 1} 页加载完成")
 
         # --- 使用 Ctrl+A 全选复制页面内容 ---
         # 1. 点击页面非链接位置，确保焦点在页面内容上
@@ -251,8 +217,9 @@ def do_pages(total_pages=29):
         pyautogui.click()
         time.sleep(0.5)
         pyautogui.hotkey('ctrl', 'v')
+        time.sleep(1)
+        pyautogui.press('enter', presses=2, interval=0.5)
         time.sleep(1.2)
-        pyautogui.press('enter', presses=2, interval=0.1)
         # 点击浏览器窗口切换回
         pyautogui.moveTo(BROWSER_ICON[0], BROWSER_ICON[1], duration=0.5)
         pyautogui.click()
@@ -277,12 +244,7 @@ def do_pages(total_pages=29):
                 print("❌ 找不到下一页按钮，程序退出")
                 sys.exit(1)
 
-            # 等待新页面加载（恢复固定等待时间）
-            time.sleep(random.uniform(16, 20))
-
-
-
-            print(f"已跳转到第 {page_num + 2} 页")
+            print(f"→ 第 {page_num + 2} 页")
         else:
             print("所有页面处理完成！")
 
