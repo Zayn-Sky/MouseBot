@@ -17,6 +17,7 @@ Thumbs.db
 
 # Logs
 *.log
-
+.cache/
 # Temporary files (necessary)
 tmp/
+data/

@@ -215,15 +215,15 @@ def do_pages(total_pages=100):
         # 点击Typora窗口激活
         pyautogui.moveTo(TYPORA_TITLE[0], TYPORA_TITLE[1], duration=0.5)
         pyautogui.click()
-        time.sleep(0.5)
+        time.sleep(random.uniform(0.5, 1))
         pyautogui.hotkey('ctrl', 'v')
-        time.sleep(1)
+        time.sleep(random.uniform(1, 2))
         pyautogui.press('enter', presses=2, interval=0.5)
-        time.sleep(1.2)
+        time.sleep(random.uniform(1, 2))
         # 点击浏览器窗口切换回
         pyautogui.moveTo(BROWSER_ICON[0], BROWSER_ICON[1], duration=0.5)
         pyautogui.click()
-        time.sleep(0.5)
+        time.sleep(random.uniform(0.5, 1))
 
         print(f"第 {page_num + 1} 页数据已复制完成")
 
